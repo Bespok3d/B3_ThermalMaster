@@ -44,6 +44,12 @@ cameras. There is nothing to add by hand under Settings.
 
 ![The thermal camera in Fluidd's camera panel, in white hot](images/fluidd.jpg)
 
+**Focusing a P3.** The P3's lens can be focused: turn the gold ring around it while watching the
+live view on the control page or in the viewer, and stop when edges, a nozzle or the outline of a
+part, look sharpest. Focus again after moving the camera to another mounting point, since the right
+setting depends on how far away the thing it watches is. The P1's lens is fixed, so there is
+nothing to adjust on a P1.
+
 ## The control page
 
 Open `/thermal/` on the printer, or follow the plugin's link in the Bespok3d app. It shows the live
