@@ -146,7 +146,7 @@ plugin/
   files/webcam.conf.tmpl the [webcam] fragment that registers the camera with Moonraker
   doc/                   the documentation shown in the app, plus the changelog
   tests/                 the test suite, run against a stand-in camera rather than hardware
-  tests/run.sh           the tests as CI runs them, without the gate's private submodule
+  tests/run.sh           the tests as the release build runs them, without the gate
 scripts/
   check.sh               the gate: pytest, ruff, mypy, and the repo's own rules
   check-in-browser.py    drives both pages in a real browser; not in the gate, needs playwright
@@ -214,16 +214,15 @@ sh scripts/fetch-vendor.sh
 
 `scripts/check.sh` has to pass before anything is committed: pytest, ruff, mypy, shellcheck, and
 the repo's own rules about release triggers, manifest origin, workflow pinning and dashes. Part of
-it lives in the `lib_bespok3d` submodule:
+it comes from the public npm package `@bespok3d/tooling`, pinned in `package.json`:
 
 ```sh
-git submodule sync --recursive && git submodule update --init --recursive
+npm ci
 bash scripts/check.sh
 ```
 
-`lib_bespok3d` is private to the Bespok3d organisation, so a clone from outside it has no gate.
-`sh plugin/tests/run.sh` runs the test suite on its own, which is what CI runs on every pull
-request.
+`sh plugin/tests/run.sh` runs the test suite on its own; CI runs the whole gate on every pull
+request (`pr-gate.yml`).
 
 The pages are the part the test suite cannot really exercise. After touching either one:
 

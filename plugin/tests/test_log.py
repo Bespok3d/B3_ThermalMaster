@@ -10,7 +10,7 @@ they had anything to do with the freezes being chased (F-72).
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 PLUGIN_DIR = Path(__file__).resolve().parent.parent
@@ -24,7 +24,7 @@ STAMPED_LINE = re.compile(
 
 
 def test_a_line_carries_utc_to_the_millisecond_the_uptime_and_who_wrote_it(thermal_streamer):
-    written_at = datetime(2026, 9, 24, 14, 8, 54, 512345, tzinfo=timezone.utc)
+    written_at = datetime(2026, 9, 24, 14, 8, 54, 512345, tzinfo=UTC)
 
     line = thermal_streamer.log_line_text("capture error: gone", written_at, 13837.4412)
 

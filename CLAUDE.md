@@ -71,10 +71,9 @@ templates and places the files, wires the symlinks, and restarts the named servi
 2. **Scope it to a user story.** "As a [role], I want [capability] so that [value]." Implement only what
    the story needs: no speculative features, no defensive code for cases that cannot happen.
 3. **Write the change** to the rules above.
-4. **Run the gate and make it green:** `bash scripts/check.sh`. The gate needs the `lib_bespok3d`
-   submodule; if you cloned without it, run
-   `git submodule sync --recursive && git submodule update --init --recursive` first
-   (CONTRIBUTING.md has the whole setup).
+4. **Run the gate and make it green:** `bash scripts/check.sh`. The gate needs the shared helpers from
+   the `@bespok3d/tooling` npm package pinned in `package.json`; run `npm ci` once from the repo
+   root first (CONTRIBUTING.md has the whole setup).
    This repo ships config, patches, assets, and shell, so the gate runs the shared workspace detectors:
    workflow-pinning, the em-dash guard, and shellcheck. It also runs ruff, mypy, and pytest over the
    plugin's Python (see `scripts/check.sh` for the exact targets).
@@ -89,8 +88,19 @@ templates and places the files, wires the symlinks, and restarts the named servi
 
 ## Hard constraints
 
-- **Never run git.** The maintainer commits. Leave the tree green and hand over exact commands if a git
-  action is needed.
+- **Git: read, never write.** An assistant may run git commands that only read: `status`, `log`,
+  `diff`, `show`, `blame`, `branch` or `tag` to list, `remote -v`, `ls-files`, `check-ignore` and
+  the like, so it can see the history and the working tree for itself instead of spending a round
+  asking. Nothing that writes: not `add`, `commit`, `push`, `pull`, `fetch`, `checkout`, `switch`,
+  `restore`, `reset`, `stash`, `merge`, `rebase`, `rm`, `mv`, `clean`, `tag` or `branch` to create
+  or delete, and nothing that edits the config, the refs or the index. The maintainer commits and
+  pushes; hand over exact commands instead, one per code block.
+  On the maintainer's machine the repo is reached over a mount that refuses unlinks, so a read that
+  refreshes the index (`status`, `diff`) can leave an empty `.git/index.lock` behind, and a stale one
+  blocks the maintainer's next commit with `Unable to create index.lock: File exists`. After any git
+  command, clear it by moving it rather than deleting it:
+  `mkdir -p _trash/git-locks && mv -f .git/index.lock .git/modules/*/index.lock _trash/git-locks/`
+  (both paths, and neither existing is fine).
 - **Never delete a file outright. Move it to `_trash/` instead.** `_trash/<name>` at the repo root,
   git-ignored, and say in the handover what went there and why. A deletion made by an assistant is
   a deletion the maintainer never saw coming, and the cheapest way to make one reviewable is to
