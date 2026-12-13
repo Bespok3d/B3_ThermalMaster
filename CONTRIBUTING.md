@@ -10,23 +10,21 @@ for both humans and AI assistants working here, and the gate enforces most of it
 
 ## Environment setup
 
-Clone with the submodule. The gate lives in `lib_bespok3d`, so a clone without it cannot run:
+Clone the repo and install the shared gate helpers. They come from the public npm package
+`@bespok3d/tooling`, pinned in `package.json`, and the gate cannot run without them:
 
 ```sh
-git clone --recurse-submodules https://github.com/Bespok3d/B3_ThermalMaster.git
+git clone https://github.com/Bespok3d/B3_ThermalMaster.git
+cd B3_ThermalMaster
+npm ci
 ```
 
-`lib_bespok3d` is public, so anyone can run the full gate. It is fetched over SSH, so cloning it
-needs an SSH key added to your GitHub account. To run only the test suite, as CI does on every pull
-request, use `sh plugin/tests/run.sh`.
+Seeing `The shared gate helpers are missing`? Run `npm ci` once from the repo root; run it again
+when a pull moves the pin in `package.json`. To run only the test suite, use
+`sh plugin/tests/run.sh`.
 
-If you already cloned without it:
-
-```sh
-git submodule sync --recursive && git submodule update --init --recursive
-```
-
-You need Python 3.11 to match the printer, Node.js 20 or newer for the builder, and `shellcheck`.
+You need Python 3.11 to match the printer, Node.js 20.11 or newer for the gate helpers and the
+builder, and `shellcheck`.
 The gate installs the Python tools it needs; the plugin's own runtime dependencies (numpy, Pillow,
 pyusb) have to be importable for the tests to run:
 
@@ -147,12 +145,19 @@ git tag plugin-<name>-v<version>
 git push origin <branch> --tags
 ```
 
-A push to a branch publishes nothing. CI runs the b3-builder Action, which packs and signs the
-`.b3`, cuts a release, and registers the atom into the org index.
+A push to a branch publishes nothing. On the tag, CI runs the org's release shape (copied from
+`Bespok3d/material-tags`): the `b3-builder` Action, pinned to a commit in `release.yml`, bakes the
+wheels, packs and signs the `.b3`, runs `plugin/tests/run.sh`, cuts a release with the signed
+`Thermal Master` sub-list, and registers that list in the org index. A Staging release (a `-pre`
+version) registers its atom on the index's `dev` instead. Every pull request also runs
+`pr-gate.yml` (the whole gate) and `pr-build.yml` (a preview build of the `.b3`, linked on the pull
+request, nothing published). Keep the builder at the version `Bespok3d/main-index` checks with: the
+index refuses an entry that leaves out a field its builder derives from the signed package.
 
 ## Things the gate will not catch
 
-- **Never run git on this repo from an assistant.** The maintainer commits.
+- **An assistant runs git to read only** (`status`, `log`, `diff` and the like), never to write.
+  The maintainer commits and pushes. `CLAUDE.md` has the rule in full.
 - **Never reconfigure a live printer without explicit per-action approval.** Read-only diagnosis is
   fine. A serial port on a printer may be a live Klipper MCU link.
 - **Bump the patch version on every build you test,** so you are never wondering which one is

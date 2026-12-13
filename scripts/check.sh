@@ -1,21 +1,18 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
 # SPDX-License-Identifier: Apache-2.0
-# This plugin's own gate: it must pass from this repo's root, with no sibling repo cloned except
-# lib_bespok3d. Exits non-zero on any failure.
+# This plugin's own gate: it must pass from this repo's root, with no sibling repo cloned (the shared
+# tooling comes from npm). Exits non-zero on any failure.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# The shared gate helpers and the detectors that enforce a workspace-wide rule live in one place.
-# See lib_bespok3d/tooling/README.md. This is the only line that knows where they are.
-B3D_TOOLING="${B3D_TOOLING:-$REPO_ROOT/lib_bespok3d/tooling}"
-# lib_bespok3d is a submodule. A clone made without it leaves an empty directory here, so say what
-# is actually wrong instead of letting every check below fail on a missing file.
-if [ ! -f "$B3D_TOOLING/gate-lib.sh" ] || [ ! -f "$B3D_TOOLING/release-trigger-detector.mjs" ] || [ ! -f "$B3D_TOOLING/manifest-origin-detector.mjs" ]; then
-    echo "The shared gate helpers are missing or older than the checks this gate runs:" >&2
-    echo "the lib_bespok3d submodule is not checked out, or is pinned to an older commit." >&2
+# The shared gate helpers and the detectors that enforce a workspace-wide rule come from the
+# @bespok3d/tooling dev dependency pinned in package.json. This is the only line that knows where they are.
+B3D_TOOLING="${B3D_TOOLING:-$(cd "$REPO_ROOT" && npx --no-install b3d-tooling-path 2> /dev/null)}"
+if [ ! -f "$B3D_TOOLING/gate-lib.sh" ]; then
+    echo "The shared gate helpers are missing: @bespok3d/tooling is not installed." >&2
     echo "Run this once from the repo root, then try again:" >&2
-    echo "  git submodule sync --recursive && git submodule update --init --recursive" >&2
+    echo "  npm ci" >&2
     echo "See CONTRIBUTING.md for the full environment setup." >&2
     exit 1
 fi
@@ -28,7 +25,7 @@ cd "$REPO_ROOT" || exit 1
 PLUGIN_DIR="$REPO_ROOT/plugin"
 
 # The shared tool venv carries lint and test tools only, by design: "a package whose own tests need a
-# runtime library declares that library in its own repo" (lib_bespok3d/tooling/python-tools.txt), and
+# runtime library declares that library in its own repo" (@bespok3d/tooling's python-tools.txt), and
 # one venv is shared across every plugin repo that has no runtime dependencies. This plugin has three,
 # and its tests import two of them, so the toolchain is pointed at a venv this repo owns before it is
 # built. The shared one stays exactly what the other repos share.
@@ -40,6 +37,11 @@ PLUGIN_DIR="$REPO_ROOT/plugin"
 export PYTHONDONTWRITEBYTECODE=1
 B3D_TOOLS_VENV="$REPO_ROOT/.venv-$(uname -s)-$(uname -m)"
 B3D_PY="$B3D_TOOLS_VENV/bin/python"
+# gate-lib.sh keeps the tool list a venv was built from inside that venv, and set this path for the
+# shared one when it was sourced. Pointed at ours too, or every run would see no list, take the venv
+# for stale and rebuild it from scratch.
+# shellcheck disable=SC2034  # read by gate-lib.sh (b3d_python_tools), which this file sourced
+B3D_TOOLS_BUILT_LIST="$B3D_TOOLS_VENV/python-tools.txt"
 
 echo ""
 echo "B3_ThermalMaster gate"

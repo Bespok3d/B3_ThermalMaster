@@ -144,7 +144,8 @@ member that `files[]` does not list is refused outright. Only `manifest.json`, `
 reference version calls `b3d_python_tools`, then `run_check` around `pytest_in_dir`, `ruff_in_dir` and
 `mypy_in_dir`, then `release_trigger_check`, `manifest_origin_check`, `workflow_pinning_check`,
 `em_dash_check` and `shellcheck_repo`, then `gate_summary`. The submodule is declared as
-`url = ../lib_bespok3d.git`.
+`url = ../lib_bespok3d.git`. (Since 2026-12-13 the same `gate-lib.sh` comes from the npm package
+`@bespok3d/tooling`, pinned in `package.json`, as in the other org repos; the submodule is gone.)
 
 **Releases.** Tag-triggered on `plugin-*-v*` only, never a branch push, with a
 `scripts/tag_version_guard.sh` refusing a tag that does not match a manifest version, the

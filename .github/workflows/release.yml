@@ -1,55 +1,89 @@
-# SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 name: build-and-release
 
-# Build, bake, test, pack, sign and release the plugin through the shared Bespok3d build Action,
-# then register this repo's list in the org's index. The repository is public and in the Bespok3d
-# organisation, so both secrets are the organisation's own: nothing about a key is in this file
-# beyond the names.
+# Copied from Bespok3d/material-tags on 2026-12-13, the org's current release shape for a repo that
+# publishes its own Live sub-list. Changed here: the list identity, no provider-indexes (this plugin
+# requires no service from another repo), and the Python 3.11 setup, because the builder runs
+# plugin/tests/run.sh after packing and the printer runs 3.11.
+#
+# Build, test, pack, release, index, and register the plugin through the one reusable Bespok3d build
+# Action (b3-builder). The Action wraps the whole pipeline, so the only thing here is who this
+# publisher is (org identity via the Action inputs) and the token to register the sub-list.
 on:
   push:
     tags:
-      # A release is published by a version tag and by nothing else. A branch trigger would hand
-      # every enrolled printer a package built from whatever that branch happened to hold, work in
-      # progress included, and the shared release-trigger detector fails the gate if one is added.
-      # scripts/tag_version_guard.sh refuses a tag whose version the manifest does not declare.
+      # A release is published by a version tag and by nothing else. A push to main used to publish,
+      # which handed every enrolled printer a package built from whatever main happened to hold, work
+      # in progress included. scripts/tag_version_guard.sh refuses a tag naming a plugin this repo
+      # does not hold, or a number the plugin's manifest does not declare, so the tag cannot lie
+      # about what it publishes. The shared release-trigger detector fails the gate if a branch
+      # trigger is ever added back.
       - 'plugin-*-v*'
   workflow_dispatch:
+    inputs:
+      prospective-tag: { type: string, required: true }
+      selected-ids: { type: string, required: true }
+      expected-source-sha: { type: string, required: true }
+      release-kind: { description: 'draft, prerelease or live. Prerelease means Staging: the package needs something Live does not support yet.', type: choice, options: [draft, prerelease, live], default: draft }
+      publish: { type: boolean, default: false }
+      prepared-receipt: { type: string, default: '' }
 
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # create releases on this repo
+      actions: read
+      contents: write   # create releases + commit index.json on this repo
     steps:
-      # No submodules: lib_bespok3d is private, and this workflow's token reaches only this
-      # repository. Nothing the release needs lives there; the gate does, and runs locally.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # full history so the index.json push can rebase on a concurrent update
 
-      # The Run workflow button stays usable: this step, not a job level `if`, is what decides. A
-      # manual run against a release tag republishes it; a manual run against a branch is refused
+      # The Run workflow button stays usable: this step, not a job level `if`, is what decides.
+      # A manual run against a release tag republishes it; a manual run against a branch is refused
       # here, loudly, instead of skipping the job and reporting success.
       - name: Refuse a ref that is not a plugin release tag
-        run: sh scripts/tag_version_guard.sh "${{ github.ref_name }}"
+        env:
+          RELEASE_TAG: ${{ inputs.prospective-tag || github.ref_name }}
+        run: sh scripts/tag_version_guard.sh "$RELEASE_TAG"
 
-      # For plugin/tests/run.sh, which the builder runs after packing and before anything is
-      # released: the printer's Python, so the tests run against the interpreter the plugin will.
-      - uses: actions/setup-python@v5
+      # The builder runs plugin/tests/run.sh after packing, on the runner's python3: the printer's
+      # 3.11 is set up first so the tests run against the interpreter the plugin will.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
 
-      - uses: Bespok3d/b3-builder@9322144c063a621191fe50951c803c6f79227277  # main @ 2026-09-28
+      - id: release
+        uses: Bespok3d/b3-builder@3109bfa4dbded003ec4f7bb47846df6125f0027d # v0.2.0
         with:
+          managed-release: 'true'
+          release-tag: ${{ inputs.prospective-tag }}
+          selected-ids: ${{ inputs.selected-ids }}
+          expected-source-sha: ${{ inputs.expected-source-sha }}
+          release-kind: ${{ inputs.release-kind }}
+          publish: ${{ github.event_name == 'push' || inputs.publish }}
+          prepared-receipt: ${{ inputs.prepared-receipt }}
+          require-signature: 'true'
+          register-commit: 64c6058ae74e81a1eb3c29248369918a7dbec647
           unit: repo
+          # Per-repo Actions secret today (GitHub Free cannot org-secret private repos); becomes ONE org
+          # secret every repo inherits when the repos go public. See b3-builder README (secrets model).
           signing-key: ${{ secrets.REGISTRY_SIGNING_KEY }}
-          # This plugin declares Python dependencies, so the bake is what fills files/wheels. Without
-          # it the builder refuses to pack rather than shipping a plugin that cannot start.
           bake: 'true'
           atom-repo: ${{ github.repository }}
           list-name: 'Thermal Master'
-          # The fingerprint of the organisation key REGISTRY_SIGNING_KEY holds, the same one every
-          # Bespok3d package in the main index is signed with.
           list-publisher: '679939555819fb5f6423dc68c4388e76bfa9b4e0'
           list-ref-name: 'Thermal Master'
           main-index-repo: Bespok3d/main-index
+          # Per-repo Actions secret today (GitHub Free cannot org-secret private repos); becomes ONE org
+          # secret every repo inherits when the repos go public. See b3-builder README (secrets model).
           main-index-token: ${{ secrets.MAIN_INDEX_TOKEN }}
+
+      - uses: Bespok3d/main-index/.github/actions/register-atoms@88ba59992e366fa37388372b80ffd83475ef2e26
+        if: ${{ steps.release.outputs.publish == 'true' && steps.release.outputs.release-kind != 'live' }}
+        with:
+          atoms-dir: dist/registration
+          selected-ids: ${{ steps.release.outputs.selected-ids }}
+          release-kind: ${{ steps.release.outputs.release-kind }}
+          token: ${{ secrets.MAIN_INDEX_TOKEN }}
