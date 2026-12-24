@@ -1,0 +1,7 @@
+{
+  "name": "thermal-master-gate",
+  "private": true,
+  "devDependencies": {
+    "@bespok3d/tooling": "0.2.0"
+  }
+}

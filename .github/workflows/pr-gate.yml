@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copied from Bespok3d/material-tags on 2026-12-13, unchanged.
+name: pr-gate
+
+# Every pull request runs this repo's own check suite (scripts/check.sh) plus the shared em-dash and
+# workflow-pinning guards. Those guards ship in the public npm package @bespok3d/tooling, pinned in
+# package.json, so `npm ci` installs them with no secret. The checkout keeps persist-credentials off,
+# so GITHUB_TOKEN is not left in git config.
+#
+# This is a check-only run: it never builds, packs, signs or publishes, so no signing key is in scope.
+# It holds no secret at all, which is what lets a pull request from a fork pass it. It is deliberately
+# NOT named pr-build.yml: that name is reserved for a b3-builder preview build, which the pinning guard
+# forbids from holding any secret at all.
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+
+      - name: Install the shared gate helpers
+        run: npm ci
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+
+      - name: Repo gate (shared detectors + check suite)
+        run: bash scripts/check.sh

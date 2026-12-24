@@ -250,3 +250,6 @@ _trash/
 # Frames captured off a real printer for judging a rendering change. Data, not source: they are
 # big, they are binary, and the decision they inform gets written down rather than the megabytes.
 reference/frames/
+
+# The shared gate helpers, installed by `npm ci` from package.json. Never committed.
+node_modules/

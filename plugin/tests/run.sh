@@ -4,10 +4,10 @@
 # The plugin's test suite, for CI: the release Action runs this after packing and before anything is
 # released, and tests.yml runs it on every pull request. A non-zero exit stops both.
 #
-# POSIX sh, because the Action runs it with `sh`, which is dash on the runner. It cannot use the
-# repo's gate: that lives in the private lib_bespok3d submodule, which CI cannot check out. So it
-# builds what the tests need from the plugin's own pinned requirements, plus pytest, and nothing
-# else. Locally, run scripts/check.sh instead, which runs these tests and everything else.
+# POSIX sh, because the Action runs it with `sh`, which is dash on the runner. The release build has
+# no gate helpers installed, so this builds what the tests need from the plugin's own pinned
+# requirements, plus pytest, and nothing else. Locally, run scripts/check.sh instead, which runs
+# these tests and everything else.
 set -eu
 
 cd "$(dirname "$0")/.."
